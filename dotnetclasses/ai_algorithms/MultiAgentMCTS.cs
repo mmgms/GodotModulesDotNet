@@ -239,7 +239,7 @@ public class MultiAgentMCTS<TAction, TAgent>
 			watch.Reset();
 			watch.Start();
 
-			var remappedValue = MathUtils.Funtions.Remap(Math.Clamp(value, minScoreValue, maxScoreValue), minScoreValue, maxScoreValue, 0.0f, 1.0f);
+			var remappedValue = MathUtils.Functions.Remap(Math.Clamp(value, minScoreValue, maxScoreValue), minScoreValue, maxScoreValue, 0.0f, 1.0f);
 			node.Backpropagate(value);
 			OnIterationCompleted?.Invoke(i);
 			watch.Stop();

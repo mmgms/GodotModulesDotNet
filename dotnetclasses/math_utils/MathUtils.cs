@@ -48,7 +48,28 @@ public static class Definitions{
 	
 }
 
-public static class Funtions {
+public static class Functions {
+
+ 	public static float manhattanDistance(Vector2I a, Vector2I b)
+    {
+        return Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
+    }
+
+	public static IEnumerable<Vector2I> getNeighbours4(Vector2I point)
+	{
+		foreach (var i in Enumerable.Range(0, 4))
+		{
+			yield return point + Definitions.FourDirections[i];
+		};
+	}
+
+	public static IEnumerable<Vector2I> getNeighbours8(Vector2I point)
+	{
+		foreach (var i in Enumerable.Range(0, 8))
+		{
+			yield return point + Definitions.EightDirections[i];
+		};
+	}
 
 	public static IEnumerable<Vector3I> getNeighbours4XZ(Vector3I point)
 	{
@@ -124,6 +145,11 @@ public static class Funtions {
 			yield return new Vector2I(size.X-1, i);
 		}
 	}
+
+	public static IEnumerable<Vector2I> getBorders(Vector2I tl, Vector2I size)
+	{
+		return getBorders(size).Select((x) => x + tl);
+	}
 	
 	public static int getRotationIdx(float rotationRad)
 	{
@@ -151,6 +177,30 @@ public static class Funtions {
 		return new Vector2(vec.X, vec.Y);
 	}
 
+	public static Vector2I rotateVec2I(Vector2I v, int rotations)
+	{
+		rotations = Mathf.Wrap(rotations, 0, 4);
+
+		return rotations switch
+		{
+			0 => v,
+			1 => new Vector2I(v.Y, -v.X),
+			2 => new Vector2I(-v.X, -v.Y),
+			3 => new Vector2I(-v.Y, v.X),
+			_ => v
+		};
+	}
+
+	public static Vector2I vec2ILocToGlobal(Vector2I local, int frameRot, Vector2I frameOrigin)
+	{
+		return frameOrigin + Functions.rotateVec2I(local, -frameRot);
+	}
+
+	public static Vector2I vec2IGlobalToLoc(Vector2I global, int frameRot, Vector2I frameOrigin)
+	{
+		return Functions.rotateVec2I(global - frameOrigin, frameRot);
+	}
+
 	public static Vector3I toVec3I(Vector3 vec)
 	{
 		return new Vector3I((int)Math.Round(vec.X), (int)Math.Round(vec.Y), (int)Math.Round(vec.Z));
@@ -159,6 +209,38 @@ public static class Funtions {
 	public static Vector3 toVec3(Vector3I vec)
 	{
 		return new Vector3(vec.X, vec.Y, vec.Z);
+	}
+
+	
+	public static IEnumerable<Vector2I> enumerateSize(Vector2I tl, Vector2I size)
+	{
+		foreach (var x in Enumerable.Range(0, size.X))
+		{
+			foreach (var y in Enumerable.Range(0, size.Y))
+			{
+				yield return tl + new Vector2I(x, y);
+			}	
+		}
+	}
+
+	public static bool isOnCorner(Vector2I pos, Vector2I size)
+	{
+		return (pos.X == 0 && pos.Y == 0) || (pos.X == size.X-1 && pos.Y == size.Y-1) ||
+				(pos.X == 0 && pos.Y == size.Y -1) || (pos.X == size.X -1 && pos.Y == 0) ;
+	}
+
+	public static bool isOnCorner(Vector2I posAbs, Vector2I tl, Vector2I size)
+	{
+		return isOnCorner(posAbs - tl, size) ;
+	}
+	public static bool isOnBorder(Vector2I pos, Vector2I size)
+	{
+		return pos.X == 0 || pos.Y == 0 || pos.X == size.X-1 || pos.Y == size.Y-1;
+	}
+	public static bool isOnBorder(Vector2I posAbs, Vector2I tl, Vector2I size)
+	{
+		var pos = posAbs - tl;
+		return isOnBorder(pos, size);
 	}
 
 	public static float Remap(float value, float minIn, float maxIn, float minOut, float maxOut)
@@ -271,6 +353,15 @@ public static class Funtions {
 		);
 
 		return rect;
+	}
+
+	
+	public static Vector2I sampleInRect(Random random, Rect2I rect)
+	{
+		var x = Mathf.Wrap(random.Next(), rect.Position.X, rect.End.X);
+		var y = Mathf.Wrap(random.Next(), rect.Position.Y, rect.End.Y);
+
+		return new Vector2I(x, y);
 	}
 
 	// Get center that places an item with extents and rotation in a grid

@@ -70,7 +70,7 @@ public class AiVision2D
 			if (_directionCallback == null)
 				return false;
 
-			return MathUtils.Funtions.IsPointInCone2D( point, start, _directionCallback(), HalfAngle);
+			return MathUtils.Functions.IsPointInCone2D( point, start, _directionCallback(), HalfAngle);
 		}
 
 		public override float GetMaxRange()

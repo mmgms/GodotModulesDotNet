@@ -91,7 +91,7 @@ public class AiVision3D
 			if (_directionCallback == null)
 				return false;
 
-			return MathUtils.Funtions.IsPointInCone3D(
+			return MathUtils.Functions.IsPointInCone3D(
 				point,
 				start,
 				_directionCallback(),

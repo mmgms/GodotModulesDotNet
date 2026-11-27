@@ -6,6 +6,28 @@ namespace GenericUtils;
 
 public static class NodeUtilities
 {
+
+	public static Aabb GetSceneLocalAabb(Node3D root)
+	{
+		Aabb currentAabb = new Aabb();
+		if (root is MeshInstance3D)
+		{
+			var meshInstance = root as MeshInstance3D;
+			Mesh mesh = meshInstance.Mesh;
+
+			if (mesh != null)
+			{
+				Aabb meshAabb = mesh.GetAabb();
+				currentAabb = currentAabb.Merge(meshAabb);
+			}
+		}
+		foreach (var child in root.GetChildren())
+		{
+			currentAabb = currentAabb.Merge((child as Node3D).Transform * GetSceneLocalAabb(child as Node3D));
+		}
+		return currentAabb;
+	}
+
 	private static void FindChildrenRecursive(
 		Node node,
 		Func<Node, bool> filterCallback,
@@ -36,6 +58,17 @@ public static class NodeUtilities
 	{
 		var size = node.GetViewport().GetVisibleRect().Size;
 		return size;
+	}
+
+	public static void SetLabelOverrideColor(Control label, Color color)
+	{
+		label.Set("theme_override_colors/font_color", color);
+	}
+
+	public static void SetProgressBarOverrideColor(ProgressBar progressBar, Color color)
+	{
+		var fill = (StyleBoxFlat)progressBar.Get("theme_override_styles/fill");
+		fill.BgColor = color;
 	}
 
 }
@@ -77,19 +110,20 @@ public static class RandomUtils
 
 public static class ListUtils
 {
-
-	private static Random rng = new Random();
-
-	public static void Shuffle<T>(this IList<T> list)
+	public static void Shuffle<T>(Random random, List<T> list)
 	{
 		int n = list.Count;
 		while (n > 1) {
 			n--;
-			int k = rng.Next(n + 1);
+			int k = random.Next(n + 1);
 			T value = list[k];
 			list[k] = list[n];
 			list[n] = value;
 		}
+	}
+	public static IEnumerable<int> Interval(int a, int b)
+	{
+		return Enumerable.Range(a, b - a + 1);
 	}
 
 }
@@ -113,6 +147,14 @@ public static class Colors
 	}
 }
 
+public static class Files
+{
+	public static String getFileNameOfResource(Resource resource)
+	{
+		return resource.ResourcePath.GetFile().Split(".")[0];
+	}	
+}
+
 public static class Drawing
 {
 	public static void drawArrow(Node2D node, Vector2 from, Vector2 to, Color color, float width, float arrowLen, float arrowDeg)
@@ -124,8 +166,8 @@ public static class Drawing
 
 	public static void drawRectAtIdx(CanvasItem item, Vector2 tileSize, Vector2I idx, Color color, bool filled=true)
 	{
-		var pos = MathUtils.Funtions.GetCenteredPositionFromGridIdx(idx, tileSize);
-		var rect = MathUtils.Funtions.RectBetweenPoints(pos - tileSize /2, pos + tileSize /2);  
+		var pos = MathUtils.Functions.GetCenteredPositionFromGridIdx(idx, tileSize);
+		var rect = MathUtils.Functions.RectBetweenPoints(pos - tileSize /2, pos + tileSize /2);  
 		item.DrawRect(rect, color, filled);
 	}
 }
@@ -301,9 +343,15 @@ public class Stat
 	public float value {get; private set; }
 	public float maxValue {get;}
 
-	public Stat(float initialValue, float maxValue)
+	private float baseValue;
+	private float timeOut;
+	private float timePassed;
+	private bool shouldProcess;
+
+	public Stat(float initialValue, float baseValue, float maxValue)
 	{
 		value = initialValue;
+		this.baseValue = baseValue;
 		this.maxValue  = maxValue;
 	}
 
@@ -312,9 +360,42 @@ public class Stat
 		value = Math.Clamp(value + amount, 0, maxValue);
 		OnChanged?.Invoke(value);
 	}
+
+	public void forceValue(float val)
+	{
+		value = val;
+		OnChanged?.Invoke(value);
+	}
+
+	public void increaseTemporary(float percent, float timeOut)
+	{
+		value = baseValue * (1 + percent);
+
+		this.timeOut = timeOut;
+		timePassed = 0;
+		shouldProcess = true;
+
+		OnChanged?.Invoke(value);
+	}
+
+	public void processTempChange(float delta)
+	{
+		if (!shouldProcess)
+		{
+			return;
+		}
+		timePassed += delta;
+		if (timePassed > timeOut)
+		{
+			timePassed = 0;
+			value = baseValue;
+			OnChanged?.Invoke(value);
+			shouldProcess = false;
+		}
+	}
 }
 
-public static class LineDrawing
+public static class GridShapes
 {
 	public static float FPart(float x)
 	{
@@ -325,9 +406,36 @@ public static class LineDrawing
 	{
 		return 1.0f - FPart(x);
 	}
-
-	public static void DrawLine(float x0, float y0, float x1, float y1, Action<int, int, float> plot)
+	public static IEnumerable<Vector2I> circle(int radius)
 	{
+		var x = radius;
+		var y = 0;
+		var p = 1 - radius;
+		List<Vector2I> quadrants = [new Vector2I(1, 1),new Vector2I(1, -1),new Vector2I(-1, 1),new Vector2I(-1, -1)];
+		while (x >= y)
+		{
+			foreach (var quadrant in quadrants)
+			{
+				var j = quadrant.X;
+				var k = quadrant.Y;
+				yield return new Vector2I(j*x, k*y);
+				yield return new Vector2I(k*y, j*x);
+			}
+			x -= (p > 0 ? 1 : 0); 
+			y += 1;
+			p += p > 0
+					? 1 - 2 * x + 2 * y
+					: 1 + 2 * y;
+		}
+	}
+
+
+	public static IEnumerable<Vector2I> Line(Vector2 a, Vector2 b)
+	{
+		var x0 = a.X;
+		var y0 = a.Y;
+		var x1 = b.X;
+		var y1 = b.Y;
 		bool steep = MathF.Abs(y1 - y0) > MathF.Abs(x1 - x0);
 
 		if (steep)
@@ -357,13 +465,13 @@ public static class LineDrawing
 
 		if (steep)
 		{
-			plot(yPixel1, xPixel1, RFPart(yEnd) * xGap);
-			plot(yPixel1 + 1, xPixel1, FPart(yEnd) * xGap);
+			yield return new Vector2I(yPixel1, xPixel1);
+			yield return new Vector2I(yPixel1 + 1, xPixel1);
 		}
 		else
 		{
-			plot(xPixel1, yPixel1, RFPart(yEnd) * xGap);
-			plot(xPixel1, yPixel1 + 1, FPart(yEnd) * xGap);
+			yield return new Vector2I(xPixel1, yPixel1);
+			yield return new Vector2I(xPixel1, yPixel1 + 1);
 		}
 
 		float interY = yEnd + gradient;
@@ -378,13 +486,13 @@ public static class LineDrawing
 
 		if (steep)
 		{
-			plot(yPixel2, xPixel2, RFPart(yEnd) * xGap);
-			plot(yPixel2 + 1, xPixel2, FPart(yEnd) * xGap);
+			yield return new Vector2I(yPixel2, xPixel2);
+			yield return new Vector2I(yPixel2 + 1, xPixel2);
 		}
 		else
 		{
-			plot(xPixel2, yPixel2, RFPart(yEnd) * xGap);
-			plot(xPixel2, yPixel2 + 1, FPart(yEnd) * xGap);
+			yield return new Vector2I(xPixel2, yPixel2);
+			yield return new Vector2I(xPixel2, yPixel2 + 1);
 		}
 
 		// Main loop
@@ -394,8 +502,8 @@ public static class LineDrawing
 			{
 				int y = (int)MathF.Floor(interY);
 
-				plot(y, x, RFPart(interY));
-				plot(y + 1, x, FPart(interY));
+				yield return new Vector2I(y, x);
+				yield return new Vector2I(y + 1, x);
 
 				interY += gradient;
 			}
@@ -406,8 +514,8 @@ public static class LineDrawing
 			{
 				int y = (int)MathF.Floor(interY);
 
-				plot(x, y, RFPart(interY));
-				plot(x, y + 1, FPart(interY));
+				yield return new Vector2I(x, y);
+				yield return new Vector2I(x, y + 1);
 
 				interY += gradient;
 			}

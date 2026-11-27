@@ -324,7 +324,7 @@ public class Level
 		{
 			for (var j=0; j< extents.Y; j++)
 			{
-				var gridIdx = MathUtils.Funtions.GetGridIdxFromCenterAndRotation(extents, new Vector2I(i, j), centerPos, rotation);
+				var gridIdx = MathUtils.Functions.GetGridIdxFromCenterAndRotation(extents, new Vector2I(i, j), centerPos, rotation);
 				if (!tiles.IsInBounds(gridIdx))
 				{
 					return false;
@@ -352,7 +352,7 @@ public class Level
 			{
 				for (var j=0; j< roomObject.Value.size.Y; j++)
 				{
-					var gridIdx = MathUtils.Funtions.GetGridIdxFromCenterAndRotation(roomObject.Value.size, new Vector2I(i, j), roomObject.Value.centerPos, roomObject.Value.rotation);
+					var gridIdx = MathUtils.Functions.GetGridIdxFromCenterAndRotation(roomObject.Value.size, new Vector2I(i, j), roomObject.Value.centerPos, roomObject.Value.rotation);
 					if (gridIdx == tile)
 					{
 						return roomObject.Key;
