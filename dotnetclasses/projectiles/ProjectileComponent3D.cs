@@ -1,4 +1,3 @@
-
 using Godot;
 using System;
 using System.Collections.Generic;
@@ -151,7 +150,7 @@ public class ProjectileComponent3D
 
 	private void CheckHitboxesRaycast(Vector3 from, Vector3 to)
 	{
-		Area3D area = PhysicsUtils.Queries.CheckAreaRaycastAvoidStatic3D(
+		var (area, pos) = PhysicsUtils.Queries.CheckAreaRaycastAvoidStatic3DPos(
 			Character3D.GetWorld3D().DirectSpaceState,
 			StaticLayer,
 			HitboxLayer,
@@ -161,7 +160,7 @@ public class ProjectileComponent3D
 		if (area == null || _areasToExclude.Contains(area))
 			return;
 
-		HitHitbox?.Invoke(area, from);
+		HitHitbox?.Invoke(area, pos);
 	}
 
 	private Vector3 KeepInitialVelocity(

@@ -128,6 +128,51 @@ public static class ListUtils
 
 }
 
+public static class MeshGeneration
+{
+	public static ArrayMesh generateRamp(Vector3I size)
+	{
+
+		var st = new SurfaceTool();
+		st.Begin(Mesh.PrimitiveType.Triangles);
+		// front face
+
+		st.AddVertex(Vector3.Zero);
+		st.AddVertex(new Vector3(size.X, size.Z, 0));
+		st.AddVertex(new Vector3(size.X, size.Z, size.Y));
+
+		st.AddVertex(new Vector3(size.X, size.Z, size.Y));
+		st.AddVertex(new Vector3(0, 0, size.Y));
+		st.AddVertex(Vector3.Zero);
+
+		//side faces
+
+		st.AddVertex(Vector3.Zero);
+		st.AddVertex(new Vector3(size.X, 0, 0));
+		st.AddVertex(new Vector3(size.X, size.Z, 0));
+
+		st.AddVertex(new Vector3(0, 0, size.Y));
+		st.AddVertex(new Vector3(size.X, size.Z, size.Y));
+		st.AddVertex(new Vector3(size.X, 0, size.Y));
+
+		//back face
+
+		st.AddVertex(new Vector3(size.X, 0, 0));
+		st.AddVertex(new Vector3(size.X, size.Z, size.Y));
+		st.AddVertex(new Vector3(size.X, size.Z, 0));
+
+		st.AddVertex(new Vector3(size.X, size.Z, size.Y));
+		st.AddVertex(new Vector3(size.X, 0, 0));
+		st.AddVertex(new Vector3(size.X, 0, size.Y));
+
+
+		st.Index();
+		st.GenerateNormals();
+		var mesh = st.Commit();
+		return mesh;
+	}
+}
+
 public static class Colors
 {
 	public static Color GetRandomColor()

@@ -130,6 +130,38 @@ public static class Queries
 		return collider as Area3D;
 	}
 
+	public static (Area3D, Vector3) CheckAreaRaycastAvoidStatic3DPos(
+		PhysicsDirectSpaceState3D spaceState,
+		uint staticLayer,
+		uint areaLayer,
+		Vector3 from,
+		Vector3 to,
+		bool hitFromInside = false,
+		IEnumerable<Area3D> excludeAreas = null)
+	{
+		var query = PhysicsRayQueryParameters3D.Create(from, to);
+		query.CollideWithAreas = true;
+		query.CollideWithBodies = true;
+		query.HitFromInside = hitFromInside;
+		query.CollisionMask = staticLayer | areaLayer;
+		if (excludeAreas != null)
+		{
+			query.Exclude = new Godot.Collections.Array<Rid>(excludeAreas.Select((x) => x.GetRid()));
+		}
+
+		var result = spaceState.IntersectRay(query);
+
+		if (result.Count == 0)
+			return (null, Vector3.Zero);
+
+		GodotObject collider = result["collider"].AsGodotObject();
+
+		if (collider is StaticBody3D)
+			return (null, Vector3.Zero);
+
+		return (collider as Area3D, result["position"].AsVector3());
+	}
+
 	public class RaycastCollisionResult3D
 	{
 		public Vector3 Position { get; set; }

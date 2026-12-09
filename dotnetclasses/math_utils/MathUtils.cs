@@ -62,6 +62,14 @@ public static class Functions {
 			yield return point + Definitions.FourDirections[i];
 		};
 	}
+	public static IEnumerable<Vector3I> getNeighbours4XY(Vector3I point)
+	{
+		foreach (var i in Enumerable.Range(0, 4))
+		{
+			var dir = Definitions.FourDirections[i];
+			yield return point + new Vector3I(dir.X, dir.Y, 0);
+		};
+	}
 
 	public static IEnumerable<Vector2I> getNeighbours8(Vector2I point)
 	{
