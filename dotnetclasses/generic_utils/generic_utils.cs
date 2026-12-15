@@ -128,6 +128,32 @@ public static class ListUtils
 
 }
 
+public static class CurveUtils
+{
+	public static (Vector3, Vector3) sampleRLPointAlongCurve(Curve3D curve3D, float width, float offset)
+	{
+		var transform = curve3D.SampleBakedWithRotation(offset);
+		// DebugDraw3D.DrawGizmo(transform, null, false, 1000);
+
+		var rpoint = transform.Origin + transform.Basis.X * width / 2;
+		var lpoint = transform.Origin - transform.Basis.X * width / 2;
+
+		return (rpoint, lpoint);
+	}
+
+	public static (Vector3, Vector3, Transform3D) sampleRLPointAlongCurveWithTranform(Curve3D curve3D, float width, float offset)
+	{
+		var transform = curve3D.SampleBakedWithRotation(offset);
+		// DebugDraw3D.DrawGizmo(transform, null, false, 1000);
+
+		var rpoint = transform.Origin + transform.Basis.X * width / 2;
+		var lpoint = transform.Origin - transform.Basis.X * width / 2;
+
+		return (rpoint, lpoint, transform);
+	}
+
+}
+
 public static class MeshGeneration
 {
 	public static ArrayMesh generateRamp(Vector3I size)
@@ -175,11 +201,11 @@ public static class MeshGeneration
 
 public static class Colors
 {
-	public static Color GetRandomColor()
+	public static Color GetRandomColor(Random random)
 	{
-		float r = GD.Randf();
-		float g = GD.Randf();
-		float b = GD.Randf();
+		float r = random.NextSingle();
+		float g = random.NextSingle();
+		float b = random.NextSingle();
 
 		return new Color(r, g, b);
 	}

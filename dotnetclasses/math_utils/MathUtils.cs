@@ -6,6 +6,77 @@ using Godot;
 
 namespace MathUtils;
 
+using Godot;
+
+public class SecondOrderDynamics
+{
+	public Vector3 Xp { get; private set; }
+	public Vector3 Y { get; private set; }
+	public Vector3 Yd { get; private set; }
+
+	public float K1 { get; private set; }
+	public float K2 { get; private set; }
+	public float K3 { get; private set; }
+
+	private float _f;
+	private float _z;
+	private float _r;
+
+	public SecondOrderDynamics(Vector3 x0, Vector3 yd0 = default)
+	{
+		Xp = x0;
+		Y = x0;
+		Yd = yd0;
+	}
+
+	/// <summary>
+	/// f: Response frequency.
+	/// z: Damping coefficient (0 = undamped, 1 = critical damping).
+	/// r: Initial response (0 = no anticipation, 1 = immediate response).
+	/// </summary>
+	public SecondOrderDynamics SetParameters(float f, float z, float r)
+	{
+		_f = f;
+		_z = z;
+		_r = r;
+
+		K1 = z / (Mathf.Pi * f);
+		K2 = 1.0f / ((2.0f * Mathf.Pi * f) * (2.0f * Mathf.Pi * f));
+		K3 = r * z / (2.0f * Mathf.Pi * f);
+
+		return this;
+	}
+
+	public SecondOrderDynamics SetF(float f)
+	{
+		return SetParameters(f, _z, _r);
+	}
+
+	public SecondOrderDynamics SetSmoothDamp()
+	{
+		return SetParameters(1.0f, 1.0f, 0.0f);
+	}
+
+	public Vector3 Update(float delta, Vector3 x, Vector3? xd = null)
+	{
+		if (xd == null)
+		{
+			xd = (x - Xp) / delta;
+			Xp = x;
+		}
+
+		float k2Stable = Mathf.Max(Mathf.Max(
+			K2,
+			delta * delta / 2.0f + delta * K1 / 2.0f
+		), delta * K1);
+
+		Y += delta * Yd;
+		Yd += delta * (x + K3 * xd.Value - Y - K1 * Yd) / k2Stable;
+
+		return Y;
+	}
+}
+
 public static class Definitions{
 	public static readonly float[] Rotations =
 	{
@@ -415,17 +486,19 @@ public static class Functions {
 		
 	}
 
-	public static Vector3 RandomDirectionXZ()
+
+	public static Vector3 RandomDirectionXZ(Random random)
 	{
-		double angle = GD.Randf() * Mathf.Tau;
+		double angle = random.NextSingle() * Mathf.Tau;
 		return new Vector3(Mathf.Cos((float)angle), 0, Mathf.Sin((float)angle));
 	}
 
-	public static Vector2 RandomDirection2D()
+	public static Vector2 RandomDirection2D(Random random)
 	{
-		double angle = GD.Randf() * Mathf.Tau;
+		double angle = random.NextSingle() * Mathf.Tau;
 		return new Vector2(Mathf.Cos((float)angle), Mathf.Sin((float)angle));
 	}
+
 
 
 }
