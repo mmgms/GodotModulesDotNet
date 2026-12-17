@@ -3,6 +3,33 @@ using System.Collections.Generic;
 using System.Linq;
 
 namespace PhysicsUtils;
+
+public static class CharacterBody
+{
+	
+	public static void applyImpulseVelocity(CharacterBody3D characterBody3D, Vector3 velocity)
+	{
+		characterBody3D.Velocity += velocity;
+	}
+
+	public static void applyVelocity(CharacterBody3D characterBody3D, float delta, Vector3 globalDesiredVelocity, Vector3 gravity, float acell)
+	{
+		var currentVelocity = characterBody3D.Velocity;
+		var currentVelocityXZ = new Vector2(currentVelocity.X, currentVelocity.Z);
+
+		currentVelocityXZ = currentVelocityXZ.MoveToward(new Vector2(globalDesiredVelocity.X, globalDesiredVelocity.Z), delta * acell);
+
+		currentVelocity.X = currentVelocityXZ.X;
+		currentVelocity.Z = currentVelocityXZ.Y;
+
+		currentVelocity += gravity * delta;
+
+		characterBody3D.Velocity = currentVelocity;
+		characterBody3D.MoveAndSlide();
+	}
+
+}
+
 public static class Queries
 {
 	public static List<Area2D> CollectAreasInRadius2D(

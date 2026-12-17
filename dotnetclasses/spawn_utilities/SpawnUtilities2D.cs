@@ -13,7 +13,8 @@ public static class SpawnUtilities2D
 		int count,
 		Vector2 centerPos,
 		float radius,
-		float startAngleDeg)
+		float startAngleDeg,
+		int dir=1)
 	{
 		var infos = new List<SpawnInfo>();
 
@@ -28,7 +29,7 @@ public static class SpawnUtilities2D
 			var info = new SpawnInfo();
 
 			info.LookDirection = Vector2.FromAngle(
-				startAngle + i * angleStep);
+				startAngle + dir * i * angleStep);
 
 			info.Position = centerPos
 				+ info.LookDirection * radius;

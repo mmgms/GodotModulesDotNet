@@ -46,6 +46,7 @@ public class CharacterBuilder
 	public int upperLeftArmId = 0;
 	public int lowerLeftArmId = 0;
 	public int headId = 0;
+	public int neckId = 0;
 	public int torsoId = 0;
 
 	public int createRoot(Node3D parent, BodyPart bodyPart)
@@ -116,6 +117,7 @@ public class CharacterBuilder
 		rb.CollisionLayer = layer;
 		rb.CollisionMask = layer | staticLayer;
 		var collision = new CollisionShape3D();
+		collision.Disabled = true;
 		
 		rb.AddChild(collision);
 		var shape = new BoxShape3D();
@@ -168,6 +170,7 @@ public class CharacterBuilder
 		ragdollParent.TopLevel = true;
 		foreach (var info in bodyPartInfos)
 		{
+			(info.rb.GetChild(0) as CollisionShape3D).Disabled = false;
 			info.rb.Freeze = false;
 		}
 	}
@@ -176,6 +179,7 @@ public class CharacterBuilder
 	{
 		foreach (var info in bodyPartInfos)
 		{
+			(info.rb.GetChild(0) as CollisionShape3D).Disabled = true;
 			info.rb.Freeze = true;
 		}
 	}
@@ -288,10 +292,12 @@ public class CharacterBuilder
 	{
 
 		var characterBuilder = new CharacterBuilder();
-		
+		var hipMesh = new BoxMesh{Size = new Vector3(parameters.hipWidth, parameters.hipLength, parameters.hipDepth)}; 
 		var hip = characterBuilder.createRoot(parent, new BodyPart
 		{
-			mesh = new BoxMesh{Size = new Vector3(parameters.hipWidth, parameters.hipLength, parameters.hipDepth)}
+			mesh = hipMesh,
+			size = hipMesh.Size
+			
 		});
 		characterBuilder.hipId = hip;
 
@@ -376,9 +382,11 @@ public class CharacterBuilder
 		var neck = characterBuilder.attachLimb(torso, new BodyPart
 		{
 			mesh = neckMesh,
-			meshOffset = new Vector3(0, parameters.neckLength/2, 0)
+			meshOffset = new Vector3(0, parameters.neckLength/2, 0),
+			size = neckMesh.Size
 		}, 
 		new Transform3D(Basis.Identity, Vector3.Up * parameters.torsoLength));
+		characterBuilder.neckId = neck;
 
 		var headMesh = new BoxMesh{Size = new Vector3(parameters.headWidth, parameters.headLength, parameters.headDepth)};
 

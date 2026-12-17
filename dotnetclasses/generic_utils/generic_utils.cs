@@ -152,6 +152,53 @@ public static class CurveUtils
 		return (rpoint, lpoint, transform);
 	}
 
+		public static List<Transform3D> sampleCurveTransformsTessellate(Curve3D curve)
+	{
+		var transforms = new List<Transform3D>();
+		foreach (var point in curve.Tessellate())
+		{
+			var offset = curve.GetClosestOffset(point);
+			transforms.Add(curve.SampleBakedWithRotation(offset));
+		}
+		return transforms;
+	}
+
+	public static List<Transform3D> sampleCurveTransformsTessellateEvenLength(Curve3D curve, float toleranceLength=0.2f)
+	{
+		var transforms = new List<Transform3D>();
+		foreach (var point in curve.TessellateEvenLength(5, toleranceLength))
+		{
+			var offset = curve.GetClosestOffset(point);
+			transforms.Add(curve.SampleBakedWithRotation(offset));
+		}
+		return transforms;
+	}
+
+	public static List<float> sampleProfileCurveUniform(Curve curve, int points, float maxVal)
+	{
+		var profileScale = new List<float>();
+		foreach (var i in Enumerable.Range(0, points))
+		{
+			var point = curve.SampleBaked(i/((float)points)) * maxVal;
+			profileScale.Add(point);
+		}
+		return profileScale;
+	}
+
+	public static List<Color> sampleColorGradientUniform(Gradient gradient, int points)
+	{
+		var colors = new List<Color>();
+		foreach (var i in Enumerable.Range(0, points))
+		{
+			var col = gradient.Sample(i/((float)points));
+			colors.Add(col);
+		}
+		return colors;
+
+	}
+
+
+
 }
 
 public static class MeshGeneration
