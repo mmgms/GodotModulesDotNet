@@ -63,14 +63,14 @@ public class Syntesizer
 		var note = notes.Find((x) => x.instrumentId == instrumentId && Mathf.IsEqualApprox(x.hz, hz));
 		if (note != null)
 		{
-			GD.Print($"Playing again {hz} at {timeStamp}");
+			//GD.Print($"Playing again {hz} at {timeStamp}");
 			note.active = true;
 			note.timeStampOn = timeStamp;
 			note.isOn = true;
 
 			return;
 		}
-		GD.Print($"Playing {hz} at {timeStamp}");
+		//GD.Print($"Playing {hz} at {timeStamp}");
 		notes.Add(new Note
 		{
 			isOn = true,
@@ -87,14 +87,13 @@ public class Syntesizer
 		var note = notes.Find((x) => x.instrumentId == instrument && Mathf.IsEqualApprox(x.hz, hz));
 		if (note != null)
 		{
-			GD.Print($"Stop Playing {hz} at {timeStamp}");
+			//GD.Print($"Stop Playing {hz} at {timeStamp}");
 			note.timeStampOff = timeStamp;
 			note.isOn = false;
 		}
 		else
 		{
-			GD.Print($"failed Stop Playing {hz} at {timeStamp}");
-
+			//GD.Print($"failed Stop Playing {hz} at {timeStamp}");
 		}
 	}
 

@@ -14,7 +14,7 @@ public static class Limiter
 		}
 	}
 
-	public static double limit(double val, double maxAmplitude)
+	public static double limit(double val, double maxAmplitude=1)
 	{
 		if (Mathf.Abs(val) > maxAmplitude)
 		{

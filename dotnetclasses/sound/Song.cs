@@ -58,6 +58,11 @@ public class Song
 			accumulate = 0;
 		}
 
+		public void setExecuteCommand(Action<NoteCommand> executeCommand)
+		{
+			this.executeCommand = executeCommand;
+		}
+
 		public void addChannel(int instrumentId, String beat, double hz)
 		{
 			channels.Add(new Channel
