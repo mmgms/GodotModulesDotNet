@@ -21,7 +21,7 @@ public class BodyPartInfo
 	public BodyPart bodyPart;
 
 	public RigidBody3D rb;
-	public List<BodyPartInfo> children = [];
+	public List<int> childrenIds = [];
 }
 
 public class CharacterBuilder
@@ -35,19 +35,21 @@ public class CharacterBuilder
 
 	public List<BodyPartInfo> bodyPartInfos = [];
 
-	public int hipId = 0;
-	public int upperRightLegId = 0;
-	public int lowerRightLegId = 0;
-	public int upperLeftLegId = 0;
-	public int lowerLeftLegId = 0;
+	public int hipId = -1;
+	public int upperRightLegId = -1;
+	public int lowerRightLegId = -1;
+	public int upperLeftLegId = -1;
+	public int lowerLeftLegId = -1;
 
-	public int upperRightArmId = 0;
-	public int lowerRightArmId = 0;
-	public int upperLeftArmId = 0;
-	public int lowerLeftArmId = 0;
-	public int headId = 0;
-	public int neckId = 0;
-	public int torsoId = 0;
+	public int upperRightArmId = -1;
+	public int lowerRightArmId = -1;
+	public int upperLeftArmId = -1;
+	public int lowerLeftArmId = -1;
+	public int leftFeetId = -1;
+	public int rightFeetId = -1;
+	public int headId = -1;
+	public int neckId = -1;
+	public int torsoId = -1;
 
 	public int createRoot(Node3D parent, BodyPart bodyPart)
 	{
@@ -90,12 +92,12 @@ public class CharacterBuilder
 			meshInstance = meshInstance,
 			originalLocalTransform = child.Transform});
 		
-		bodyPartInfos[parentId].children.Add(bodyPartInfos[bodyPartInfos.Count-1]);
+		bodyPartInfos[parentId].childrenIds.Add(bodyPartInfos.Count-1);
 
 		return bodyPartInfos.Count-1;
 	}
 
-	public void createRagdoll(Node3D parent, uint layer, uint staticLayer)
+	public void createRagdoll(Node3D parent, uint layer, uint staticLayer, List<int> ignoreIds=null)
 	{
 		ragdollParent = new Node3D();
 		parent.AddChild(ragdollParent);
@@ -108,10 +110,10 @@ public class CharacterBuilder
 		ragdollLinksParents = new Node3D();
 		ragdollParent.AddChild(ragdollLinksParents);
 
-		_ = addRbAsync(rootBodyPart, layer, staticLayer, Transform3D.Identity);
+		_ = addRbAsync(rootBodyPart, layer, staticLayer, Transform3D.Identity, ignoreIds);
 	}
 
-	private async Task<RigidBody3D> addRbAsync(BodyPartInfo info, uint layer, uint staticLayer, Transform3D parentTransform)
+	private async Task<RigidBody3D> addRbAsync(BodyPartInfo info, uint layer, uint staticLayer, Transform3D parentTransform, List<int> ignoreIds)
 	{
 		var rb = new RigidBody3D();
 		rb.CollisionLayer = layer;
@@ -132,20 +134,30 @@ public class CharacterBuilder
 
 		var tree = root.GetTree();  
 		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
 
-		info.rb.Transform = parentTransform * info.originalLocalTransform;
+		var myTransform = parentTransform * info.originalLocalTransform;
 
-		foreach (var child in info.children)
+		info.rb.GlobalTransform = myTransform;
+
+		foreach (var childId in info.childrenIds)
 		{
-			var childRb = await addRbAsync(child, layer, staticLayer, info.rb.Transform);
+			if (ignoreIds.Contains(childId))
+			{
+				continue;
+			}
+			var child = bodyPartInfos[childId];
+			// GD.Print($"Child Id: {childId}");
+			var childRb = await addRbAsync(child, layer, staticLayer, myTransform, ignoreIds);
 			
 			var joint = new Generic6DofJoint3D();
 			joint.ExcludeNodesFromCollision = true;
 
 			ragdollLinksParents.AddChild(joint);
-			// await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
 
-			joint.GlobalTransform = childRb.GlobalTransform;
+			var jointTransform = myTransform * child.originalLocalTransform;
+			joint.GlobalTransform = jointTransform;
+			// await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
 			joint.SetParamX(Generic6DofJoint3D.Param.AngularLowerLimit, Mathf.DegToRad(-45));
 			joint.SetParamX(Generic6DofJoint3D.Param.AngularUpperLimit, Mathf.DegToRad(0));
 
@@ -161,6 +173,10 @@ public class CharacterBuilder
 	{
 		foreach (var info in bodyPartInfos)
 		{
+			if (info.rb == null)
+			{
+				continue;
+			}
 			info.rb.GlobalTransform = info.node.GlobalTransform;
 		}
 	}
@@ -170,6 +186,10 @@ public class CharacterBuilder
 		ragdollParent.TopLevel = true;
 		foreach (var info in bodyPartInfos)
 		{
+			if (info.rb == null)
+			{
+				continue;
+			}
 			(info.rb.GetChild(0) as CollisionShape3D).Disabled = false;
 			info.rb.Freeze = false;
 		}
@@ -179,6 +199,10 @@ public class CharacterBuilder
 	{
 		foreach (var info in bodyPartInfos)
 		{
+			if (info.rb == null)
+			{
+				continue;
+			}
 			(info.rb.GetChild(0) as CollisionShape3D).Disabled = true;
 			info.rb.Freeze = true;
 		}
@@ -188,12 +212,13 @@ public class CharacterBuilder
 	{
 		foreach (var info in bodyPartInfos)
 		{
+			if (info.rb == null)
+			{
+				continue;
+			}
 			info.node.GlobalTransform = info.rb.GlobalTransform;
 		}
 	}
-
-
-
 
 	public Node3D getNode(int boneId)
 	{
@@ -227,6 +252,17 @@ public class CharacterBuilder
 	{
 		var info = bodyPartInfos[id];
 		info.node.Position = info.originalLocalTransform.Origin + offset;
+	}
+
+	public void setBoneLocalBasis(int id, Basis basis)
+	{
+		var info = bodyPartInfos[id];
+		info.node.Basis = info.originalLocalTransform.Basis *  basis;
+	}
+	public void setBoneGlobalBasis(int id, Basis basis)
+	{
+		var info = bodyPartInfos[id];
+		info.node.GlobalBasis = basis;
 	}
 
 	public class HumanoidParameters
@@ -273,6 +309,24 @@ public class CharacterBuilder
 		public float headLength {get {return height * lHeadNeckPerc * lHeadperc;}}
 		public float headWidth {get {return torsoWidth * 0.4f;}}
 		public float headDepth {get {return torsoDepth * 0.3f;}}
+
+		public float feetHeightPerc = 0.1f;
+		public float feetHeight {get {return feetHeightPerc * lowerLegLength;}}
+		public float feetLengthPerc = 0.3f;
+		public float feetLength {get {return feetLengthPerc * lowerLegLength;}}
+		public float handLengthPercOfLowerArm = 0.2f;
+		public float handLength {get {return lowerArmLength * handLengthPercOfLowerArm;}}
+		public float handWidthPerc = 1f;
+		public float handWidth {get {return handWidthPerc * lowerArmSize;}}
+		public float handDepthPerc = 0.25f;
+		public float handDepth {get {return handDepthPerc * lowerArmSize;}}
+
+		public float upperFingerLengthPerc = 0.5f;
+		public float lowerFingerLengthPerc = 0.5f;
+		public float upperFingerLength {get {return upperFingerLengthPerc * handLength;}}
+		public float lowerFingerLength {get {return lowerFingerLengthPerc * handLength;}}
+		public float fingerSizePerc = 1f;
+		public float fingerSize {get {return fingerSizePerc * handDepth;}}
 
 		public HumanoidParameters(float height=2.1f, float width=3, float depth=0.3f)
 		{
@@ -321,15 +375,26 @@ public class CharacterBuilder
 			}, 
 			new Transform3D(Basis.Identity, Vector3.Back * parameters.upperLegLength));
 
+			var feetMesh = new BoxMesh{Size = new Vector3(parameters.lowerLegSize, parameters.feetHeight, parameters.feetLength)};
+			var feet = characterBuilder.attachLimb(lowerLeg, new BodyPart
+			{
+				mesh = feetMesh,
+				meshOffset = new Vector3(0, 0, parameters.feetLength/2),
+				size = feetMesh.Size
+			},
+			new Transform3D(Basis.Identity.Rotated(Vector3.Left, Mathf.DegToRad(90)), Vector3.Back * (parameters.lowerLegLength - parameters.feetHeight/2)));
+
 			if (offset.X > 0)
 			{
 				characterBuilder.upperRightLegId = upperLeg;
 				characterBuilder.lowerRightLegId = lowerLeg;
+				characterBuilder.rightFeetId = feet;
 			}
 			else
 			{
 				characterBuilder.upperLeftLegId = upperLeg;
 				characterBuilder.lowerLeftLegId = lowerLeg;
+				characterBuilder.leftFeetId = feet;
 			}
 		}
 
@@ -375,6 +440,17 @@ public class CharacterBuilder
 				characterBuilder.upperLeftArmId = upperArm;
 				characterBuilder.lowerLeftArmId = lowerArm;
 			}
+
+			attachHand(new FpsViewModelParameters{
+				handDepth=parameters.handDepth, 
+				handLength=parameters.handLength, 
+				handWidth=parameters.handWidth,
+				lowerArmLength=parameters.lowerArmLength,
+				upperArmLength=parameters.upperArmLength,
+				lowerArmSize=parameters.lowerArmSize,
+				upperArmSize=parameters.upperArmSize
+				},
+				characterBuilder, offset*Vector3.Left, lowerArm);
 		}
 
 		var neckMesh = new BoxMesh{Size = new Vector3(parameters.neckWidth, parameters.neckLength, parameters.neckDepth)};
@@ -400,6 +476,11 @@ public class CharacterBuilder
 
 		characterBuilder.headId = head;
 
+		// foreach (var bodypart in characterBuilder.bodyPartInfos)
+		// {
+		// 	DebugDraw3D.DrawGizmo(bodypart.node.GlobalTransform, null, false, 1000);
+		// }
+
 		return characterBuilder;
 		
 	}
@@ -423,10 +504,10 @@ public class CharacterBuilder
 
 	}
 
-	public int rightHand;
-	public int leftHand;
-	public new List<int> rhFingers = [];
-	public new List<int> lhFingers = [];
+	public int rightHandId;
+	public int leftHandId;
+	public new List<int> rhFingersIds = [];
+	public new List<int> lhFingersIds = [];
 
 	public static CharacterBuilder buildFpsViewModel(Node3D parent, FpsViewModelParameters parameters)
 	{
@@ -439,26 +520,31 @@ public class CharacterBuilder
 
 		foreach (var offset in new List<Vector3>{Vector3.Left, Vector3.Right })
 		{
-			var upperArmMesh = new BoxMesh{Size = new Vector3(parameters.upperArmSize, parameters.upperArmSize, parameters.upperArmLength)};
-			var upperArm = characterBuilder.attachLimb(root, 
+			var upperArmMesh = new BoxMesh { Size = new Vector3(parameters.upperArmSize, parameters.upperArmSize, parameters.upperArmLength) };
+			var upperArm = characterBuilder.attachLimb(root,
+
 				new BodyPart
 				{
 					mesh = upperArmMesh,
 					size = upperArmMesh.Size,
-					meshOffset = Vector3.Back * parameters.upperArmLength /2 
+					meshOffset = Vector3.Back * parameters.upperArmLength / 2
 
-				}, new Transform3D(Basis.Identity, offset * parameters.shoulderLength).RotatedLocal(Vector3.Up, Mathf.Sign(offset.X) * Mathf.Pi/2));
 
-			var lowerArmMesh = new BoxMesh{Size = new Vector3(parameters.lowerArmSize, parameters.lowerArmSize, parameters.lowerArmLength)};
-			var lowerArm = characterBuilder.attachLimb(upperArm, 
+				}, new Transform3D(Basis.Identity, offset * parameters.shoulderLength).RotatedLocal(Vector3.Up, Mathf.Sign(offset.X) * Mathf.Pi / 2));
+
+			var lowerArmMesh = new BoxMesh { Size = new Vector3(parameters.lowerArmSize, parameters.lowerArmSize, parameters.lowerArmLength) };
+			var lowerArm = characterBuilder.attachLimb(upperArm,
+
 				new BodyPart
 				{
 					mesh = lowerArmMesh,
 					size = lowerArmMesh.Size,
-					meshOffset = Vector3.Back * parameters.lowerArmLength /2 
+					meshOffset = Vector3.Back * parameters.lowerArmLength / 2
+
 
 				}, new Transform3D(Basis.Identity, Vector3.Back * parameters.upperArmLength));
-			
+
+
 			if (offset.X > 0)
 			{
 				characterBuilder.upperRightArmId = upperArm;
@@ -469,92 +555,97 @@ public class CharacterBuilder
 				characterBuilder.upperLeftArmId = upperArm;
 				characterBuilder.lowerLeftArmId = lowerArm;
 			}
-			
-			var handMesh = new BoxMesh{Size = new Vector3(parameters.handWidth, parameters.handDepth, parameters.handLength)};
-			var hand = characterBuilder.attachLimb(lowerArm, 
-				new BodyPart
-				{
-					mesh = handMesh,
-					size = handMesh.Size,
-					meshOffset = Vector3.Back * parameters.handLength /2 
 
-				}, new Transform3D(Basis.Identity, Vector3.Back * parameters.lowerArmLength));
-			
-			if (offset.X > 0)
-			{
-				characterBuilder.rightHand = hand;
-			}
-			else
-			{
-				characterBuilder.leftHand = hand;
-			}
-
-			var startingFingerOffset = new Vector3(Mathf.Sign(offset.X) * parameters.handWidth/2, 0, parameters.handLength);
-			var offsetBetweenFingers = 0.005f;
-			foreach (var i in Enumerable.Range(0, 4))
-			{
-				var upperFingerOffset = startingFingerOffset + Mathf.Sign(offset.X) * Vector3.Left * i * (parameters.fingerSize + offsetBetweenFingers);
-				var upperFingerMesh = new BoxMesh{Size = new Vector3(parameters.fingerSize, parameters.fingerSize, parameters.upperFingerLength)};
-				var upperFinger = characterBuilder.attachLimb(hand, new BodyPart
-				{
-					mesh = upperFingerMesh,
-					size = upperFingerMesh.Size,
-					meshOffset = Vector3.Back * parameters.upperFingerLength /2
-				}, new Transform3D(Basis.Identity, upperFingerOffset));
-
-				var lowerFingerMesh = new BoxMesh{Size = new Vector3(parameters.fingerSize, parameters.fingerSize, parameters.lowerFingerLength)};
-				var lowerFinger = characterBuilder.attachLimb(upperFinger, new BodyPart
-				{
-					mesh = lowerFingerMesh,
-					size = lowerFingerMesh.Size,
-					meshOffset = Vector3.Back * parameters.lowerFingerLength /2
-				}, new Transform3D(Basis.Identity, Vector3.Back * parameters.upperFingerLength));
-
-				if (offset.X > 0)
-				{
-					characterBuilder.rhFingers.Add(upperFinger);
-					characterBuilder.rhFingers.Add(lowerFinger);
-				}
-				else
-				{
-					characterBuilder.lhFingers.Add(upperFinger);
-					characterBuilder.lhFingers.Add(lowerFinger);
-				}
-
-			}
-
-			var thumbOffset = new Vector3(Mathf.Sign(offset.X) * parameters.handWidth/2, 0, parameters.handLength/2);
-			var thumbUpperMesh = new BoxMesh{Size = new Vector3(parameters.fingerSize, parameters.fingerSize, parameters.upperFingerLength)};
-			var thumbUpper = characterBuilder.attachLimb(hand, new BodyPart
-			{
-				mesh = thumbUpperMesh,
-				size = thumbUpperMesh.Size,
-				meshOffset = Vector3.Back * parameters.upperFingerLength /2
-			}, new Transform3D(Basis.Identity, thumbOffset).RotatedLocal(Vector3.Up, Mathf.Sign(offset.X) * Mathf.Pi/2));
-
-			var thumbLowerMesh = new BoxMesh{Size = new Vector3(parameters.fingerSize, parameters.fingerSize, parameters.lowerFingerLength)};
-			var thumbLower = characterBuilder.attachLimb(thumbUpper, new BodyPart
-			{
-				mesh = thumbLowerMesh,
-				size = thumbLowerMesh.Size,
-				meshOffset = Vector3.Back * parameters.lowerFingerLength /2
-			}, new Transform3D(Basis.Identity, Vector3.Back * parameters.upperFingerLength));
-
-			if (offset.X > 0)
-			{
-				characterBuilder.rhFingers.Add(thumbUpper);
-				characterBuilder.rhFingers.Add(thumbLower);
-			}
-			else
-			{
-				characterBuilder.lhFingers.Add(thumbUpper);
-				characterBuilder.lhFingers.Add(thumbLower);
-			}
-
+			attachHand(parameters, characterBuilder, offset, lowerArm);
 		}
 
 		return characterBuilder;
 	}
+
+	private static void attachHand(FpsViewModelParameters parameters, CharacterBuilder characterBuilder, Vector3 offset, int lowerArm)
+	{
+		var handMesh = new BoxMesh { Size = new Vector3(parameters.handWidth, parameters.handDepth, parameters.handLength) };
+		var hand = characterBuilder.attachLimb(lowerArm,
+			new BodyPart
+			{
+				mesh = handMesh,
+				size = handMesh.Size,
+				meshOffset = Vector3.Back * parameters.handLength / 2
+
+			}, new Transform3D(Basis.Identity, Vector3.Back * parameters.lowerArmLength));
+
+		if (offset.X > 0)
+		{
+			characterBuilder.rightHandId = hand;
+		}
+		else
+		{
+			characterBuilder.leftHandId = hand;
+		}
+
+		var startingFingerOffset = new Vector3(Mathf.Sign(offset.X) * parameters.handWidth / 2, 0, parameters.handLength);
+		var offsetBetweenFingers = 0.005f;
+		foreach (var i in Enumerable.Range(0, 4))
+		{
+			var upperFingerOffset = startingFingerOffset + Mathf.Sign(offset.X) * Vector3.Left * i * (parameters.fingerSize + offsetBetweenFingers);
+			var upperFingerMesh = new BoxMesh { Size = new Vector3(parameters.fingerSize, parameters.fingerSize, parameters.upperFingerLength) };
+			var upperFinger = characterBuilder.attachLimb(hand, new BodyPart
+			{
+				mesh = upperFingerMesh,
+				size = upperFingerMesh.Size,
+				meshOffset = Vector3.Back * parameters.upperFingerLength / 2
+			}, new Transform3D(Basis.Identity, upperFingerOffset));
+
+			var lowerFingerMesh = new BoxMesh { Size = new Vector3(parameters.fingerSize, parameters.fingerSize, parameters.lowerFingerLength) };
+			var lowerFinger = characterBuilder.attachLimb(upperFinger, new BodyPart
+			{
+				mesh = lowerFingerMesh,
+				size = lowerFingerMesh.Size,
+				meshOffset = Vector3.Back * parameters.lowerFingerLength / 2
+			}, new Transform3D(Basis.Identity, Vector3.Back * parameters.upperFingerLength));
+
+			if (offset.X > 0)
+			{
+				characterBuilder.rhFingersIds.Add(upperFinger);
+				characterBuilder.rhFingersIds.Add(lowerFinger);
+			}
+			else
+			{
+				characterBuilder.lhFingersIds.Add(upperFinger);
+				characterBuilder.lhFingersIds.Add(lowerFinger);
+			}
+
+		}
+
+		var thumbOffset = new Vector3(Mathf.Sign(offset.X) * parameters.handWidth / 2, 0, parameters.handLength / 2);
+		var thumbUpperMesh = new BoxMesh { Size = new Vector3(parameters.fingerSize, parameters.fingerSize, parameters.upperFingerLength) };
+		var thumbUpper = characterBuilder.attachLimb(hand, new BodyPart
+		{
+			mesh = thumbUpperMesh,
+			size = thumbUpperMesh.Size,
+			meshOffset = Vector3.Back * parameters.upperFingerLength / 2
+		}, new Transform3D(Basis.Identity, thumbOffset).RotatedLocal(Vector3.Up, Mathf.Sign(offset.X) * Mathf.Pi / 2));
+
+		var thumbLowerMesh = new BoxMesh { Size = new Vector3(parameters.fingerSize, parameters.fingerSize, parameters.lowerFingerLength) };
+		var thumbLower = characterBuilder.attachLimb(thumbUpper, new BodyPart
+		{
+			mesh = thumbLowerMesh,
+			size = thumbLowerMesh.Size,
+			meshOffset = Vector3.Back * parameters.lowerFingerLength / 2
+		}, new Transform3D(Basis.Identity, Vector3.Back * parameters.upperFingerLength));
+
+		if (offset.X > 0)
+		{
+			characterBuilder.rhFingersIds.Add(thumbUpper);
+			characterBuilder.rhFingersIds.Add(thumbLower);
+		}
+		else
+		{
+			characterBuilder.lhFingersIds.Add(thumbUpper);
+			characterBuilder.lhFingersIds.Add(thumbLower);
+		}
+	}
+
 }
 
 public static class TwoBoneIK
@@ -582,7 +673,7 @@ public static class TwoBoneIK
 			// var bone1GlobalTransform = firstBoneGlobalOriginal.LookingAt(p, null, true);
 			var bone1GlobalTransform = new Transform3D(new Basis(x, y, z), a);
 
-			var (founSol, angle1, angle2) = CalcIK_2D_TwoBoneAnalytic(false, a.DistanceTo(b), bone2Length, 
+			var (founSol, angle1, angle2) = ik2DTwoBone(false, a.DistanceTo(b), bone2Length, 
 				new Vector2(toT.Dot(bone1GlobalTransform.Basis.Z), toT.Dot(bone1GlobalTransform.Basis.Y)) );
 
 			bone1GlobalTransform = bone1GlobalTransform.RotatedLocal(Vector3.Right, -angle1);
@@ -601,7 +692,7 @@ public static class TwoBoneIK
 		///  
 		/// returns: True when a valid solution was found.
 		///***************************************************************************************
-		public static (bool, float, float) CalcIK_2D_TwoBoneAnalytic
+		public static (bool, float, float) ik2DTwoBone
 		(
 			bool solvePosAngle2, // Solve for positive angle 2 instead of negative angle 2
 			float length1,      // Length of bone 1. Assumed to be >= zero
