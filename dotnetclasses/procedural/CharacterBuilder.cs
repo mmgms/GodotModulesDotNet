@@ -99,6 +99,19 @@ public class CharacterBuilder
 
 	public void createRagdoll(Node3D parent, uint layer, uint staticLayer, List<int> ignoreIds=null)
 	{
+		_ = createRbAndJoints(parent, layer, staticLayer, ignoreIds);
+	}
+
+	private class JointCreationInfo
+	{
+		public RigidBody3D bodyFrom;
+		public RigidBody3D bodyTo;
+		public Joint3D joint;
+	}
+
+	private async Task createRbAndJoints(Node3D parent, uint layer, uint staticLayer, List<int> ignoreIds=null)
+	{
+		var jointList = new List<JointCreationInfo>();
 		ragdollParent = new Node3D();
 		parent.AddChild(ragdollParent);
 		ragdollParent.Transform = root.Transform;
@@ -110,10 +123,22 @@ public class CharacterBuilder
 		ragdollLinksParents = new Node3D();
 		ragdollParent.AddChild(ragdollLinksParents);
 
-		_ = addRbAsync(rootBodyPart, layer, staticLayer, Transform3D.Identity, ignoreIds);
+		await addRbAsync(rootBodyPart, layer, staticLayer, Transform3D.Identity,  jointList, ignoreIds);
+
+		var tree = root.GetTree();  
+		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+
+		foreach (var jointinfo in jointList)
+		{
+			var joint = jointinfo.joint;
+			joint.NodeA = jointinfo.bodyFrom.GetPath();
+			joint.NodeB = jointinfo.bodyTo.GetPath();
+			jointinfo.bodyTo.AddChild(joint);
+		}
 	}
 
-	private async Task<RigidBody3D> addRbAsync(BodyPartInfo info, uint layer, uint staticLayer, Transform3D parentTransform, List<int> ignoreIds)
+	private async Task<RigidBody3D> addRbAsync(BodyPartInfo info, uint layer, uint staticLayer, 
+		Transform3D parentTransform, List<JointCreationInfo> joints, List<int> ignoreIds)
 	{
 		var rb = new RigidBody3D();
 		rb.CollisionLayer = layer;
@@ -134,7 +159,6 @@ public class CharacterBuilder
 
 		var tree = root.GetTree();  
 		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
-		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
 
 		var myTransform = parentTransform * info.originalLocalTransform;
 
@@ -147,21 +171,26 @@ public class CharacterBuilder
 				continue;
 			}
 			var child = bodyPartInfos[childId];
-			var childRb = await addRbAsync(child, layer, staticLayer, myTransform, ignoreIds);
+			var childRb = await addRbAsync(child, layer, staticLayer, myTransform, joints, ignoreIds);
 			
 			var joint = new Generic6DofJoint3D();
 			joint.ExcludeNodesFromCollision = true;
 
-			ragdollLinksParents.AddChild(joint);
+			// ragdollLinksParents.AddChild(joint);
+			joints.Add(new JointCreationInfo
+			{
+				joint = joint,
+				bodyFrom = rb,
+				bodyTo = childRb
+			});
 
-			var jointTransform = myTransform * child.originalLocalTransform;
-			joint.GlobalTransform = jointTransform;
+			// var jointTransform = myTransform * child.originalLocalTransform;
+			// joint.Transform = jointTransform;
+
+			// DebugDraw3D.DrawGizmo(jointTransform, null, false, 1000);
 			// await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
 			joint.SetParamX(Generic6DofJoint3D.Param.AngularLowerLimit, Mathf.DegToRad(-45));
 			joint.SetParamX(Generic6DofJoint3D.Param.AngularUpperLimit, Mathf.DegToRad(0));
-
-			joint.NodeA = joint.GetPathTo(rb);
-			joint.NodeB = joint.GetPathTo(childRb);
 
 		}
 
