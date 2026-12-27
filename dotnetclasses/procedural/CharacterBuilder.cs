@@ -147,7 +147,6 @@ public class CharacterBuilder
 				continue;
 			}
 			var child = bodyPartInfos[childId];
-			// GD.Print($"Child Id: {childId}");
 			var childRb = await addRbAsync(child, layer, staticLayer, myTransform, ignoreIds);
 			
 			var joint = new Generic6DofJoint3D();
