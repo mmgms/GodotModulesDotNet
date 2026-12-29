@@ -97,9 +97,9 @@ public class CharacterBuilder
 		return bodyPartInfos.Count-1;
 	}
 
-	public void createRagdoll(Node3D parent, uint layer, uint staticLayer, List<int> ignoreIds=null)
+	public async Task createRagdollAsync(Node3D parent, uint layer, uint staticLayer, List<int> ignoreIds=null)
 	{
-		_ = createRbAndJoints(parent, layer, staticLayer, ignoreIds);
+		await createRbAndJoints(parent, layer, staticLayer, ignoreIds);
 	}
 
 	private class JointCreationInfo
@@ -123,7 +123,7 @@ public class CharacterBuilder
 		ragdollLinksParents = new Node3D();
 		ragdollParent.AddChild(ragdollLinksParents);
 
-		await addRbAsync(rootBodyPart, layer, staticLayer, Transform3D.Identity,  jointList, ignoreIds);
+		await addRbAsync(rootBodyPart, layer, staticLayer, Transform3D.Identity,  jointList, ignoreIds != null ? ignoreIds : []);
 
 		var tree = root.GetTree();  
 		await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
@@ -189,6 +189,7 @@ public class CharacterBuilder
 
 			// DebugDraw3D.DrawGizmo(jointTransform, null, false, 1000);
 			// await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+
 			joint.SetParamX(Generic6DofJoint3D.Param.AngularLowerLimit, Mathf.DegToRad(-45));
 			joint.SetParamX(Generic6DofJoint3D.Param.AngularUpperLimit, Mathf.DegToRad(0));
 
@@ -218,7 +219,7 @@ public class CharacterBuilder
 			{
 				continue;
 			}
-			(info.rb.GetChild(0) as CollisionShape3D).Disabled = false;
+			(info.rb.GetChild(0) as CollisionShape3D).SetDeferred(CollisionShape3D.PropertyName.Disabled, false);
 			info.rb.Freeze = false;
 		}
 	}
@@ -231,7 +232,7 @@ public class CharacterBuilder
 			{
 				continue;
 			}
-			(info.rb.GetChild(0) as CollisionShape3D).Disabled = true;
+			(info.rb.GetChild(0) as CollisionShape3D).SetDeferred(CollisionShape3D.PropertyName.Disabled, true);
 			info.rb.Freeze = true;
 		}
 	}
