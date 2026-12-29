@@ -247,6 +247,13 @@ public class CharacterBuilder
 			info.node.GlobalTransform = info.rb.GlobalTransform;
 		}
 	}
+	public void resetBodyPartsOriginalTransforms(float weight)
+	{
+		foreach (var info in bodyPartInfos)
+		{
+			info.node.Transform = info.node.Transform.InterpolateWith(info.originalLocalTransform, weight);
+		}
+	}
 
 	public Node3D getNode(int boneId)
 	{

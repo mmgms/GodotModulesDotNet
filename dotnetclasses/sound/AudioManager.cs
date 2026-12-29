@@ -180,6 +180,16 @@ public class StreamPlayersManager
 				clipPlaybackUpdater.setLooping(val);
 			}
 		}
+
+		public bool isPlaying()
+		{
+			if (playbackUpdaterType == PlaybackUpdaterType.Clip)
+			{
+				return clipPlaybackUpdater.getIsPlaying();
+			}
+			return true;
+		}
+		
 		public void play()
 		{
 			if (playbackUpdaterType == PlaybackUpdaterType.Clip)
@@ -253,6 +263,21 @@ public class StreamPlayersManager
 			return null;
 		}
 		return value[id];
+	}
+	public StreamPlayerInstance getStreamInstanceFilter(int channel, Func<StreamPlayerInstance, bool> filter)
+	{
+		if (!channelToClipPlayers.TryGetValue(channel, out List<StreamPlayerInstance> values))
+		{
+			return null;
+		}
+		foreach (var val in values)
+		{
+			if(filter(val))
+			{
+				return val;
+			}
+		}
+		return null;
 	}
 	private AudioStreamGeneratorPlayback createStreamPlayerPerInstance(double duration, string bus, StreamPlayerType streamPlayerType, StreamPlayerInstance instance)
 	{
