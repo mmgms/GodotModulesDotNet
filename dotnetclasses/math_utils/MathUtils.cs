@@ -120,6 +120,17 @@ public static class Definitions{
 }
 
 public static class Functions {
+	public static Basis getSmoothLookAtBasis(Basis from, Vector3 direction, float delta, float rotationSpeed)
+	{
+		var z = direction.Normalized();
+		var y = Vector3.Up;
+		var x = y.Cross(z).Normalized();
+		var targetBasis = new Basis(x, y, z);
+		Quaternion quaternion = new Quaternion(from);
+		Quaternion to = new Quaternion(targetBasis);
+		Basis result = new Basis(quaternion.Slerp(to, delta * rotationSpeed));
+		return result;
+	}
 
  	public static float manhattanDistance(Vector2I a, Vector2I b)
     {
