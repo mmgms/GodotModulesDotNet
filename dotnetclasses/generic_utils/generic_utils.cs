@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Godot;
 namespace GenericUtils;
@@ -130,6 +131,61 @@ public static class ListUtils
 
 public static class CurveUtils
 {
+	
+	public static Curve3D createCurveFromConsecutivePoints(List<Vector3> points)
+	{
+		var curve = new Curve3D();
+		var i = 0;
+		var pointDefinitions = new List<Vector3>();
+		var ins = new Dictionary<int, Vector3>();
+		var outs = new Dictionary<int, Vector3>();
+		while (i < points.Count)
+		{
+			if (i == points.Count - 1)
+			{
+				pointDefinitions.Add(points[i]);
+				break;
+			}
+			if (i + 2 < points.Count)
+			{
+				var a = points[i];
+				var middle = points[i + 1];
+				var b = points[i + 2];
+				pointDefinitions.Add(a);
+				outs[pointDefinitions.Count-1] = middle - a;
+
+				ins[pointDefinitions.Count] = middle - b;
+
+				i += 2;
+				continue;
+			}
+			else
+			{
+				if (i + 1 < points.Count)
+				{
+					pointDefinitions.Add(points[i]);
+					pointDefinitions.Add(points[i+1]);
+					break;
+				}
+			}
+			Debug.Assert(false);
+		}
+
+		foreach (var idx in Enumerable.Range(0, pointDefinitions.Count))
+		{
+			curve.AddPoint(pointDefinitions[idx]);
+			if (ins.TryGetValue(idx, out Vector3 valIn))
+			{
+				curve.SetPointIn(idx, valIn);
+			}
+			if (outs.TryGetValue(idx, out Vector3 valOut))
+			{
+				curve.SetPointOut(idx, valOut);
+			}
+		}
+
+		return curve;
+	}
 	public static (Vector3, Vector3) sampleRLPointAlongCurve(Curve3D curve3D, float width, float offset)
 	{
 		var transform = curve3D.SampleBakedWithRotation(offset);
