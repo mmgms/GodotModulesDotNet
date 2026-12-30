@@ -115,11 +115,23 @@ public static class Definitions{
 		Vector3I.Forward,
 		Vector3I.Back
     };
-
-	
 }
 
 public static class Functions {
+
+	// https://en.wikipedia.org/wiki/Distance_from_a_point_to_a_line
+	public static float distanceFromSegment(Vector2 p, Vector2 a, Vector2 b)
+	{
+		var x0 = p.X;
+		var y0 = p.Y;
+		var x1 = a.X;
+		var y1 = a.Y;
+		var x2 = b.X;
+		var y2 = b.Y;
+		var num = Mathf.Abs((y2-y1) * x0 - (x2 - x1) * y0 + x2 * y1 - y2 * x1);
+		var den = a.DistanceTo(b);
+		return num/den;
+	}
 	public static Basis getSmoothLookAtBasis(Basis from, Vector3 direction, float delta, float rotationSpeed)
 	{
 		var z = direction.Normalized();
