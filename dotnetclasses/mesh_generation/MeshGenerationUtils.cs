@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -34,12 +35,11 @@ public static class MeshGenerationUtils
 		}
 
 	}
-	
-	public static Mesh generateExtrudedMeshWithProfile(ExtrudeShape extrudeShape, 
+
+	public static Mesh generateExtrudedMeshWithProfileFunc(ExtrudeShape extrudeShape, 
 		List<Transform3D> path, 
-		List<float> profileX=null, 
-		List<float> profileY=null,
-		List<Color> colorsAlongPath=null
+		Func<Vector2, Vector2> profileFunc=null, 
+		Func<Vector2, Color> colorFunc=null
 		)
 	{
 		int vertsInShape = extrudeShape.verts.Count;
@@ -61,21 +61,19 @@ public static class MeshGenerationUtils
 			{
 				currLen += path[i].Origin.DistanceTo(path[i-1].Origin);
 			}
-			var profileScaleX = 1f;
-			if (profileX != null)
-			{
-				profileScaleX = profileX[i]; 
-			}
-			var profileScaleY = 1f;
-			if (profileY != null)
-			{
-				profileScaleY = profileY[i]; 
-			}
 			int offset = i * vertsInShape;
 			for (int j = 0; j < vertsInShape; j++)
 			{
 				int id = offset + j;
-				var vertLocal = new Vector3(extrudeShape.verts[j].X * profileScaleX, extrudeShape.verts[j].Y * profileScaleY, 0);
+				var profileV = extrudeShape.verts[j];
+				var iPerc = (float)i/path.Count;
+				var angle = (float)j/(vertsInShape -  1)* Mathf.Tau;
+				var coord = new Vector2(iPerc, angle);
+				if (profileFunc != null)
+				{
+					profileV = profileFunc(coord);
+				}
+				var vertLocal = new Vector3(profileV.X, profileV.Y, 0);
 				var normLocal = new Vector3(extrudeShape.normals[j].X, extrudeShape.normals[j].Y, 0);
 				vertices[id] = path[i] * vertLocal;
 				normals[id] = path[i].Basis * normLocal;
@@ -84,9 +82,9 @@ public static class MeshGenerationUtils
 				uvs[id] = new Vector2(extrudeShape.us[j], v);
 
 				var vertexColor = Colors.Black;
-				if (colorsAlongPath != null)
+				if (colorFunc != null)
 				{
-					vertexColor = colorsAlongPath[i];
+					vertexColor = colorFunc(coord);
 				}
 				colors[id] = vertexColor;
 			}
