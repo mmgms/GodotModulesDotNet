@@ -127,4 +127,82 @@ public static class MeshGenerationUtils
 
 	}
 
+	public static Mesh generateSphere(float radius = 1, int rings = 25, int radialSegments = 25,
+		Func<Vector2, float> radiusFunc=null, 
+		Func<Vector2, Color> colorFunc=null)
+
+	{
+		var triangleIndices = new List<int>();
+		var vertices = new List<Vector3>();
+		var colors = new List<Color>();
+		var normals = new List<Vector3>();
+		var uvs = new List<Vector2>();
+
+		var thisRow = 0;
+		var prevRow = 0;
+		var point = 0;
+
+		for (var i = 0; i < rings + 1; i ++)
+		{
+			var v = ((float) i) / rings;
+			var w = Mathf.Sin(Mathf.Pi * v);
+			var y = Mathf.Cos(Mathf.Pi * v);
+
+			for (var j = 0; j < radialSegments + 1; j++)
+			{
+				var u = ((float)j) / radialSegments;
+				var x = Mathf.Sin(u * Mathf.Tau);
+				var z = Mathf.Cos(u * Mathf.Tau); 
+
+				var r = radius;
+				if (radiusFunc != null)
+				{
+					r = radiusFunc(new Vector2(u, v));
+				}
+				var vert = new Vector3(x * r * w, y * r, z * r * w);
+				vertices.Add(vert);
+				normals.Add(vert.Normalized());
+				uvs.Add(new Vector2(u, v));
+
+				var color = Colors.Black;
+				if (colorFunc != null)
+				{
+					color = colorFunc(new Vector2(u, v));
+				}
+				colors.Add(color);
+
+				point += 1;
+
+				if (i > 0 && j > 0)
+				{
+					triangleIndices.Add(prevRow + j - 1);
+					triangleIndices.Add(prevRow + j);
+					triangleIndices.Add(thisRow + j - 1);
+
+					triangleIndices.Add(prevRow + j);
+					triangleIndices.Add(thisRow + j);
+					triangleIndices.Add(thisRow + j - 1);
+				}
+			}
+
+			prevRow = thisRow;
+			thisRow = point;
+
+		}
+
+		var arrMesh = new ArrayMesh();
+		Godot.Collections.Array arrays = [];
+		arrays.Resize((int)Mesh.ArrayType.Max);
+		arrays[(int)Mesh.ArrayType.Vertex] = vertices.ToArray();
+		arrays[(int)Mesh.ArrayType.Color] = colors.ToArray();
+		arrays[(int)Mesh.ArrayType.Index] = triangleIndices.ToArray();
+		arrays[(int)Mesh.ArrayType.Normal] = normals.ToArray();
+		arrays[(int)Mesh.ArrayType.TexUV] = uvs.ToArray();
+
+		// Create the Mesh.
+		arrMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+
+		return arrMesh;
+	}
+
 }
