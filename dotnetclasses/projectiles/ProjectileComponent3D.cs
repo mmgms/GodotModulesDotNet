@@ -78,6 +78,7 @@ public class ProjectileComponent3D
 
 	public void SetVelocity(Vector3 velocity)
 	{
+		_initialVelocity = velocity;
 		Character3D.Velocity = velocity;
 	}
 
@@ -156,7 +157,6 @@ public class ProjectileComponent3D
 			HitboxLayer,
 			from,
 			to);
-
 		if (area == null || _areasToExclude.Contains(area))
 			return;
 
